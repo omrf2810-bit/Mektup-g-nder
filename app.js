@@ -148,11 +148,38 @@
     Object.assign(f, { to: '', from: '', label: '', title: '', body: '', date: '', showDate: true }, item.data, { photo, listId: item.id });
     persist(); persistPhoto(); syncInputs();
   }
+  function exportLetters() {
+    const list = getList().map((it) => ({ ...it, photo: (() => { try { return localStorage.getItem(photoKey(it.id)) || ''; } catch { return ''; } })() }));
+    download(new Blob([JSON.stringify({ app: 'mektup-gonder', v: 1, letters: list })], { type: 'application/json' }), 'mektuplarim-yedek.json');
+  }
+  async function importLetters(file) {
+    let d; try { d = JSON.parse(await file.text()); } catch { throw new Error('Bu dosya okunamadı.'); }
+    if (!d || d.app !== 'mektup-gonder' || !Array.isArray(d.letters)) throw new Error('Bu bir Mektup Gönder yedek dosyası değil.');
+    const list = getList(), have = new Set(list.map((x) => x.id)); let added = 0, seq = 0;
+    for (const it of d.letters) {
+      if (!it || typeof it !== 'object' || !it.data || typeof it.data.body !== 'string') continue;
+      const dup = list.some((x) => x.updated === it.updated && x.name === it.name && (x.data.body || '') === it.data.body);
+      if (dup) continue;
+      let id = Number(it.id) || Date.now(); while (have.has(id)) id += 1 + (seq++ % 7); have.add(id);
+      const data = { ...it.data, photo: '' }; delete data.listId;
+      list.push({ id, name: String(it.name || 'Adsız mektup').slice(0, 60), updated: Number(it.updated) || Date.now(), data });
+      if (typeof it.photo === 'string' && it.photo.startsWith('data:image/')) rawStore(photoKey(id), it.photo);
+      added++;
+    }
+    list.sort((a, b) => b.updated - a.updated);
+    try { localStorage.setItem(LIST, JSON.stringify(list.slice(0, 40))); } catch { throw new Error('Bu telefonda yer kalmadı.'); }
+    return added;
+  }
   function openLetters() {
     const box = h('div', null), nameIn = h('input', { type: 'text', maxlength: '60', placeholder: 'Örn. Ocak mektubu', 'aria-label': 'Mektubun adı' });
-    let close;
+    let close, q = '';
+    const searchIn = h('input', { type: 'search', placeholder: '🔍 Mektuplarda ara', 'aria-label': 'Mektuplarda ara', oninput: () => { q = searchIn.value.trim().toLocaleLowerCase('tr'); draw(); } });
+    const fileIn = h('input', { type: 'file', accept: 'application/json,.json', style: 'display:none', onchange: async () => {
+      const file = fileIn.files[0]; fileIn.value = ''; if (!file) return;
+      try { const n = await importLetters(file); toast(n ? n + ' mektup yüklendi.' : 'Yeni mektup bulunamadı (hepsi zaten var).'); draw(); } catch (e) { toast(e.message || String(e), 'err'); }
+    } });
     const draw = () => {
-      const list = getList(), cur = list.find((x) => x.id === f.listId);
+      const all = getList(), list = q ? all.filter((x) => (x.name + ' ' + (x.data.body || '') + ' ' + (x.data.to || '')).toLocaleLowerCase('tr').includes(q)) : all, cur = all.find((x) => x.id === f.listId), hadFocus = document.activeElement === searchIn;
       if (!nameIn.value && cur) nameIn.value = cur.name;
       box.replaceChildren(
         h('p', { class: 'muted' }, 'Mektupların yalnızca bu telefonda saklanır. Aç dersen şu anki taslağın yerine gelir; kaydetmediysen önce kaydet.'),
@@ -160,11 +187,17 @@
         h('div', { class: 'btn-row' },
           h('button', { class: 'btn', type: 'button', onclick: () => { if (!f.body.trim()) { toast('Önce mektubu yaz.'); return; } saveLetter(nameIn.value.trim(), false); toast('Kaydedildi.'); nameIn.value = ''; draw(); } }, cur ? '💾 Güncelle' : '💾 Kaydet'),
           cur ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { saveLetter(nameIn.value.trim() || cur.name + ' (kopya)', true); toast('Yeni mektup olarak kaydedildi.'); nameIn.value = ''; draw(); } }, 'Yeni olarak kaydet') : null),
+        all.length > 4 ? searchIn : null,
         list.length ? h('div', { class: 'tmpl', style: 'margin-top:12px' }, ...list.map((it) => h('div', { style: 'border:1.5px solid ' + (it.id === f.listId ? 'var(--rose)' : 'var(--line)') + ';border-radius:14px;padding:10px 14px' },
           h('b', null, it.name), h('small', { style: 'display:block;color:var(--muted)' }, new Date(it.updated).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ' · ' + (it.data.body || '').replace(/\s+/g, ' ').slice(0, 60)),
           h('div', { class: 'btn-row', style: 'margin-top:8px' },
             h('button', { class: 'chip', type: 'button', onclick: () => { openLetter(it); close(); toast('Mektup açıldı.'); } }, 'Aç'),
-            h('button', { class: 'chip', type: 'button', onclick: async () => { if (await ask(`"${it.name}" silinsin mi?`, 'Sil')) { const l = getList().filter((x) => x.id !== it.id); try { localStorage.setItem(LIST, JSON.stringify(l)); } catch { /* yoksay */ } rawStore(photoKey(it.id), ''); if (f.listId === it.id) { f.listId = 0; persist(); } nameIn.value = ''; draw(); } } }, 'Sil'))))) : h('p', { class: 'dl-note' }, 'Henüz kayıtlı mektup yok.'));
+            h('button', { class: 'chip', type: 'button', onclick: async () => { if (await ask(`"${it.name}" silinsin mi?`, 'Sil')) { const l = getList().filter((x) => x.id !== it.id); try { localStorage.setItem(LIST, JSON.stringify(l)); } catch { /* yoksay */ } rawStore(photoKey(it.id), ''); if (f.listId === it.id) { f.listId = 0; persist(); } nameIn.value = ''; draw(); } } }, 'Sil'))))) : h('p', { class: 'dl-note' }, (all.length ? 'Aramaya uyan mektup yok.' : 'Henüz kayıtlı mektup yok.')),
+        h('div', { class: 'btn-row', style: 'margin-top:12px' },
+          all.length ? h('button', { class: 'chip', type: 'button', onclick: exportLetters }, '⬇️ Yedek indir') : null,
+          h('button', { class: 'chip', type: 'button', onclick: () => fileIn.click() }, '⬆️ Yedekten yükle'), fileIn),
+        h('p', { class: 'dl-note' }, 'Yedek dosyası mektupları ve fotoğrafları içerir. Telefonu değiştirirsen ya da tarayıcı verisini silersen buradan geri yükleyebilirsin.'));
+      if (hadFocus) { searchIn.focus(); const n = searchIn.value.length; try { searchIn.setSelectionRange(n, n); } catch { /* search türü desteklemeyebilir */ } }
     };
     draw(); close = openModal('Mektuplarım', box);
   }
@@ -312,6 +345,17 @@
     ];
     const rich = (t) => t.split('**').map((x, i) => (i % 2 ? h('b', null, x) : x));
     const list = h('ol', { style: 'padding-left:20px;margin:8px 0;line-height:1.5' }, ...steps.map((st) => h('li', null, ...rich(st))));
+    const testMsg = h('p', { role: 'status', id: 'gtest', class: 'dl-note' });
+    const testBtn = h('button', { class: 'btn ghost', type: 'button', onclick: async () => {
+      const cid = G.getClientId(); testMsg.style.color = '';
+      if (!cid) { testMsg.textContent = 'Önce kimliği kaydet.'; return; }
+      testMsg.textContent = 'Google girişi açılıyor…';
+      let tk; try { tk = await G.ensureToken(cid); } catch (e) { testMsg.style.color = 'var(--rose, #c8586c)'; testMsg.textContent = e.retry ? e.message : G.explain(e); return; }
+      testMsg.textContent = 'Deneme taslağı oluşturuluyor…';
+      try { await G.selfTest(tk); testMsg.style.color = '#2f7d4f'; testMsg.textContent = '✅ Bağlantı çalışıyor. Deneme taslağı oluşturuldu ve silindi.'; }
+      catch (e) { testMsg.style.color = 'var(--rose, #c8586c)'; testMsg.textContent = e.message || String(e); }
+    } }, '🔌 Bağlantıyı dene');
+    if (G.getClientId()) { testBtn.disabled = true; testBtn.textContent = '🔌 Hazırlanıyor…'; const rdy = () => { testBtn.disabled = false; testBtn.textContent = '🔌 Bağlantıyı dene'; }; G.preload().then(rdy, () => { rdy(); testMsg.textContent = 'Google girişi yüklenemedi. İnternet bağlantını kontrol et.'; }); }
     const close = openModal('Gmail bağlantısı (bir kerelik kurulum)', h('div', null,
       h('p', { class: 'muted' }, 'Mektubu Gmail\'inde ekli bir taslak olarak hazırlamak için Google\'da kendi (ücretsiz) istemci kimliğini oluşturursun. Uygulama yalnızca taslak oluşturma iznini ister; hiçbir şey sunucuya gitmez.'),
       list,
@@ -326,7 +370,8 @@
           if (v) { mode = 'gmail'; G.preload().catch(() => {}); } else mode = 'share';
           LS.set('gonder-mode', mode); drawMode(); close(); toast(v ? 'Kaydedildi. Artık Gmail taslağı seçili.' : 'Gmail bağlantısı kaldırıldı.');
         } }, 'Kaydet'),
-        G.getClientId() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { idIn.value = ''; } }, 'Kimliği sil') : null)));
+        G.getClientId() ? testBtn : null,
+        G.getClientId() ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { idIn.value = ''; } }, 'Kimliği sil') : null), G.getClientId() ? testMsg : null));
   }
   const slugName = (ext) => fileName(ext);
   function draftHtml(fm, name, others) {
@@ -376,7 +421,7 @@
       const cid = G.getClientId();
       if (!cid) { openSettings(); return; }
       try { token = await G.ensureToken(cid); }       // dokunuşun içinde: Google giriş penceresi
-      catch (e) { err.textContent = e.retry ? e.message : 'Google girişi tamamlanmadı: ' + (e.message || e); return; }
+      catch (e) { err.textContent = e.retry ? e.message : G.explain(e); return; }
     }
     const btn = fmtBtns.get(fm.id), small = btn.querySelector('small'), bar = btn.querySelector('.bar > i'), old = small.textContent;
     fmtBtns.forEach((b) => { b.disabled = true; });

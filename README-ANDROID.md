@@ -47,3 +47,7 @@ Uygulama zamanlama yapmaz. Gmail'de gönder düğmesinin yanındaki ⋮ → **G�
 - **HTML dosyasında "🖨️ PDF / Yazdır"**: mektup açılınca alıcı kendi telefonundan PDF olarak kaydedebilir.
 - Google girişinde "Erişim engellendi / Hata 403" görürsen: Google Cloud → Google Auth Platform → Hedef kitle → Test kullanıcıları'na kendi Gmail adresini ekle.
 - GitHub'a **tüm dosyaları** (yeni olanlar dahil) yükle; eksik kalırsa eski sürüm görünür. En altta "Sürüm" etiketinden kontrol edebilirsin.
+
+## Bu sürümde ek olarak
+- **Mektuplarım → Yedek indir / Yedekten yükle**: mektupların ve fotoğrafların tek dosyada yedeği. Telefon değişirse ya da tarayıcı verisi silinirse geri yüklenir. 5'ten fazla mektup olunca arama kutusu çıkar.
+- **Gmail ayarında 🔌 Bağlantıyı dene**: Google'a giriş yapar, küçük bir deneme taslağı oluşturup hemen siler. Kurulum doğru mu diye tek dokunuşla anlarsın; sorun varsa nedenini Türkçe yazar.

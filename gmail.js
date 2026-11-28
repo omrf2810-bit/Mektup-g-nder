@@ -111,7 +111,27 @@
     if (status === 413) return 'Dosya Gmail için çok büyük. Daha kısa bir mektup ya da PNG dene.';
     return `Gmail taslağı oluşturulamadı (${status}) ${msg}`.trim();
   }
+  async function deleteDraft(token, id) {
+    const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts/' + encodeURIComponent(id), { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok && r.status !== 404) throw Object.assign(new Error(friendly(r.status, '')), { status: r.status });
+  }
+  /* Kurulum denemesi: küçük bir taslak oluşturur ve hemen siler. Gmail'inde iz kalmaz. */
+  async function selfTest(token) {
+    const d = await createDraft(token, buildMime({ subject: 'Mektup Gönder bağlantı denemesi', text: 'Deneme', html: '<p>Deneme</p>' }));
+    const id = d && d.id; if (id) await deleteDraft(token, id);
+    return true;
+  }
+  /* Google giriş hatalarını anlaşılır Türkçeye çevirir. */
+  function explain(e) {
+    const c = String((e && (e.code || e.type)) || ''), m = String((e && e.message) || e || '');
+    if (/access_denied/i.test(c + m)) return 'Google girişe izin vermedi (access_denied). Google Cloud → Google Auth Platform → Hedef kitle → Test kullanıcıları listesine giriş yaptığın Gmail adresini ekle.';
+    if (/popup_closed/i.test(c + m)) return 'Giriş penceresi kapatıldı. Tekrar dene ve hesabını seçip izni onayla.';
+    if (/popup_failed_to_open/i.test(c + m)) return 'Giriş penceresi açılamadı. Tarayıcının açılır pencere engelini kaldır ve tekrar dene.';
+    if (/redirect_uri|origin_mismatch|invalid_request/i.test(c + m)) return 'Adres uyuşmuyor. Google Cloud\'da istemcinin "Yetkili JavaScript kaynakları"nda ' + location.origin + ' yazmalı (sonunda / ve klasör adı olmadan).';
+    if (/invalid_client|unauthorized_client/i.test(c + m)) return 'İstemci kimliği geçersiz görünüyor. Kimliği Google Cloud\'dan yeniden kopyala.';
+    return 'Google girişi tamamlanmadı: ' + m;
+  }
   const draftUrl = (d) => (d && d.message && d.message.id ? `https://mail.google.com/mail/u/0/#drafts?compose=${encodeURIComponent(d.message.id)}` : 'https://mail.google.com/mail/u/0/#drafts');
 
-  window.GMAIL = { SCOPE, getClientId, setClientId, looksValid, preload, ensureToken, forget, buildMime, createDraft, draftUrl, escHtml };
+  window.GMAIL = { SCOPE, getClientId, setClientId, looksValid, preload, ensureToken, forget, buildMime, createDraft, deleteDraft, selfTest, explain, draftUrl, escHtml };
 })();
