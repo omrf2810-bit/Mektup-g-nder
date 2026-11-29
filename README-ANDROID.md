@@ -51,3 +51,11 @@ Uygulama zamanlama yapmaz. Gmail'de gönder düğmesinin yanındaki ⋮ → **G�
 ## Bu sürümde ek olarak
 - **Mektuplarım → Yedek indir / Yedekten yükle**: mektupların ve fotoğrafların tek dosyada yedeği. Telefon değişirse ya da tarayıcı verisi silinirse geri yüklenir. 5'ten fazla mektup olunca arama kutusu çıkar.
 - **Gmail ayarında 🔌 Bağlantıyı dene**: Google'a giriş yapar, küçük bir deneme taslağı oluşturup hemen siler. Kurulum doğru mu diye tek dokunuşla anlarsın; sorun varsa nedenini Türkçe yazar.
+
+## Bu sürümde ek içerik
+- **Zarflar:** 22 → 40 (Orkide, Antep Fıstığı, Gümüş, Mor Gece, Ay Işığı, Mercan, Lacivert, Kahve, Gül Kurusu, Zümrüt, Limon, Kiremit, Buz, Pudra, Bahar, Ekose, Balon, Tarçın…).
+- **Kâğıtlar:** 13 → 30 (Çiçekli, Yapraklı, Puantiyeli, Ekose, Ay ışığı, Deniz, Şeftali, Kraft, Parşömen, Bordo, Zümrüt, Gökkuşağı, Mermer, Altın, Pudra, Bulutlu…).
+- **Yazı tipleri:** 4 → 19 (Zarif el, Davetiye, Parisienne, Pacifico, Lobster, Kalem, Defter, Tükenmez, Karalama, İnce el, Edebi, Roman, Daktilo 2, Yuvarlak, Tatlı sade). Hepsi uygulamayla birlikte gelir, internet gerekmez. Dışarı verilen HTML yalnızca seçtiğin yazı tipini içerir.
+- **Efektler:** 7 → 17 (Balonlar, Sonbahar, Yağmur, Gece, Havai fişek, Gül yaprağı, Tatlılar, Deniz, Sihir, Güvercin).
+- **Şablonlar:** 10 → 24 (Evlilik teklifi, Ramazan/Kurban Bayramı, Mübarek geceler, Anneler/Babalar Günü, Mezuniyet, Başarılar, Nöbetin kolay geçsin, Geçmiş olsun, İlk buluşmamız, Sürpriz, Barışalım, Yeni evimiz).
+- **Emoji:** 6 yeni sekme (Seyahat, Hobi, Eller, Sağlık, Bayram, Simge) ve daha çok ayraç; mühürler 24 → 42.

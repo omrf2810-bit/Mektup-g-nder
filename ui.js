@@ -250,6 +250,12 @@
       diamonds: `<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><path d='M10 2L18 10L10 18L2 10z' fill='none' stroke='${c}' stroke-opacity='.32' stroke-width='1.4'/></svg>`,
       snow: `<svg xmlns='http://www.w3.org/2000/svg' width='26' height='26'><path d='M13 5v16M5 13h16M7.3 7.3l11.4 11.4M18.7 7.3L7.3 18.7' stroke='${c}' stroke-opacity='.4' stroke-width='1.4' stroke-linecap='round' fill='none'/></svg>`,
       clouds: `<svg xmlns='http://www.w3.org/2000/svg' width='40' height='24'><path d='M8 18a5 5 0 0 1 1-9.9A6.5 6.5 0 0 1 21.5 9 4.5 4.5 0 0 1 22 18z' fill='${c}' fill-opacity='.25'/></svg>`,
+      leaves: `<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30'><path d='M6 22C6 11 13 6 22 6c0 9-5 16-16 16z' fill='${c}' fill-opacity='.3'/><path d='M6 22L17 11' stroke='${c}' stroke-opacity='.35' stroke-width='1.2'/></svg>`,
+      moons: `<svg xmlns='http://www.w3.org/2000/svg' width='34' height='34'><path d='M20 6a10 10 0 1 0 8 15A8.5 8.5 0 0 1 20 6z' fill='${c}' fill-opacity='.32'/><circle cx='8' cy='8' r='1.3' fill='${c}' fill-opacity='.45'/></svg>`,
+      petals: `<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28'><g fill='${c}' fill-opacity='.3'><ellipse cx='14' cy='8' rx='3' ry='5'/><ellipse cx='14' cy='20' rx='3' ry='5'/><ellipse cx='8' cy='14' rx='5' ry='3'/><ellipse cx='20' cy='14' rx='5' ry='3'/></g></svg>`,
+      plaid: `<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><path d='M0 5h20M0 15h20M5 0v20M15 0v20' stroke='${c}' stroke-opacity='.28' stroke-width='3'/></svg>`,
+      zigzag: `<svg xmlns='http://www.w3.org/2000/svg' width='20' height='12'><path d='M0 9l5-6 5 6 5-6 5 6' fill='none' stroke='${c}' stroke-opacity='.35' stroke-width='1.6'/></svg>`,
+      bubbles: `<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><g fill='none' stroke='${c}' stroke-opacity='.4' stroke-width='1.4'><circle cx='9' cy='9' r='5'/><circle cx='23' cy='20' r='7'/><circle cx='8' cy='25' r='2.5'/></g></svg>`,
       sparks: `<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22'><path d='M11 2L12.6 9.4 20 11 12.6 12.6 11 20 9.4 12.6 2 11 9.4 9.4z' fill='${c}' fill-opacity='.38'/></svg>`
     }[kind] || null;
   }

@@ -30,7 +30,8 @@
 
   async function loadFonts(f) {
     if (!document.fonts) return;
-    try { await Promise.all(['500 20px Caveat', '700 20px Caveat'].map((x) => document.fonts.load(x, 'Ağşıİ'))); } catch { /* yoksay */ }
+    const fnt = fontDef(f.font);
+    if (fnt.fam) { try { await Promise.all(fnt.ws.map((w) => document.fonts.load(`${w} 20px "${fnt.fam}"`, 'Ağşıİ'))); } catch { /* yoksay */ } }
     try { await document.fonts.ready; } catch { /* yoksay */ }
   }
 
@@ -77,15 +78,15 @@
 
   /* ------------------------------------------------------------ açılan zarf (HTML dosyası) */
   const b64 = (buf) => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-  let fontCSSCache = null;
-  async function embeddedFontCSS() {
-    if (fontCSSCache) return fontCSSCache;
-    let css = X.FONT_FACE_CSS;
+  const fontCSSCache = {};
+  async function embeddedFontCSS(id) {
+    if (fontCSSCache[id]) return fontCSSCache[id];
+    let css = X.fontFaceOf(id);
     for (const name of [...new Set([...css.matchAll(/url\((fonts\/[^)]+)\)/g)].map((m) => m[1]))]) {
       const buf = await (await fetch(name)).arrayBuffer();
       css = css.split(`url(${name})`).join(`url(data:font/woff2;base64,${b64(buf)})`);
     }
-    return (fontCSSCache = css);
+    return (fontCSSCache[id] = css);
   }
 
   const SCENE_CSS = `
@@ -177,7 +178,7 @@ window.__open=open;
     const e = envDef(f.envelope), p = paperDef(f.paper), fnt = fontDef(f.font), ef = effectDef(f.effect);
     const map = emojiMapOf(emojis), L = envSvgs(e);
     const lt = letterEl(f, map); lt.id = 'lt';
-    const fontCss = fnt.needsFont ? await embeddedFontCSS() : '';
+    const fontCss = fnt.needsFont ? await embeddedFontCSS(fnt.id) : '';
     const from = f.from.trim(), title = f.title.trim();
     const pp = `background-color:${p.bg};${p.img ? `background-image:${p.img};` : ''}${p.size ? `background-size:${p.size};` : ''}`;
     const labelFont = `${700} calc(var(--w)*${0.078 * fnt.fs}) ${fnt.css}`;
@@ -193,7 +194,7 @@ window.__open=open;
 ${lt.outerHTML}
 <div class="acts"><button class="again" id="again" type="button">↻ Tekrar izle</button><button class="prt" id="prt" type="button">🖨️ PDF / Yazdır</button></div>
 </main><div class="fx" id="fx" aria-hidden="true"></div>
-<script>window.__EF=${JSON.stringify({ list: ef.list, up: ef.id === 'kelebek' })};${PAGE_JS}</script></body></html>`;
+<script>window.__EF=${JSON.stringify({ list: ef.list, up: !!ef.up })};${PAGE_JS}</script></body></html>`;
   }
 
   /* ------------------------------------------------------------ canvas ile kare çizimi (GIF, PDF, PNG) */
@@ -284,7 +285,7 @@ ${lt.outerHTML}
     return out;
   }
   function drawParticles(ctx, P, parts, tau, W, Hc) {
-    const up = P.ef.id === 'kelebek';
+    const up = !!P.ef.up;
     for (const q of parts) {
       const t = (tau - q.d) * q.sp; if (t <= 0 || t >= 1.05) continue;
       const y = up ? Hc + 30 - t * (Hc + 60) : -30 + t * (Hc + 60), x = q.x * W + q.dx * W * t * 3;
