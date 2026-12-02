@@ -98,6 +98,7 @@
     if (!r.ok && r.status !== 401 && r.status !== 403) {   // yedek yol: JSON + base64url
       r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/drafts', { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: { raw: b64url(mime) } }) });
     }
+    if (r.status === 401) forget();   // süresi dolmuş belirteç bir sonraki denemede yeniden alınsın
     if (!r.ok) {
       let msg = ''; try { msg = (await r.json()).error.message; } catch { /* yoksay */ }
       throw Object.assign(new Error(friendly(r.status, msg)), { status: r.status });

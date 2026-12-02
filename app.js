@@ -12,7 +12,23 @@
 
   const f = Object.assign({ to: '', from: '', label: '', title: '', body: '', envelope: 'klasik', paper: 'krem', font: 'klasik', seal: C.SEALS[0], effect: 'kalp', showDate: true, date: '', photo: '', listId: 0 }, LS.get(DRAFT, {}));
   try { f.photo = localStorage.getItem('gonder-foto') || ''; } catch { f.photo = ''; }
-  let emojis = LS.get(EMOJIS, []);
+  /* Kayıtlı veri bozuk ya da başka sürümden gelmiş olabilir: türleri düzelt, bilinmeyen kimlikleri varsayılana çevir. */
+  const STR = ['to', 'from', 'label', 'title', 'body', 'date', 'seal'];
+  const has = (list, id) => list.some((x) => x.id === id);
+  function sanitize(o) {
+    for (const k of STR) if (typeof o[k] !== 'string') o[k] = k === 'seal' ? C.SEALS[0] : '';
+    o.body = o.body.slice(0, C.LIMITS.body); o.title = o.title.slice(0, C.LIMITS.title);
+    if (!has(C.ENVELOPES, o.envelope)) o.envelope = 'klasik';
+    if (!has(X.PAPERS, o.paper)) o.paper = 'krem';
+    if (!has(X.FONTS, o.font)) o.font = 'klasik';
+    if (!has(X.EFFECTS, o.effect)) o.effect = 'kalp';
+    o.showDate = o.showDate !== false; o.listId = Number(o.listId) || 0;
+    if (typeof o.photo !== 'string' || !o.photo.startsWith('data:image/')) o.photo = '';
+    return o;
+  }
+  sanitize(f);
+  const asArray = (v) => (Array.isArray(v) ? v : []);
+  let emojis = asArray(LS.get(EMOJIS, [])).filter((e) => e && typeof e === 'object' && e.params);
   const PHOTO = 'gonder-foto';
   const persist = () => { LS.set(DRAFT, { ...f, photo: '' }); };
   const persistPhoto = () => { try { if (f.photo) localStorage.setItem(PHOTO, f.photo); else localStorage.removeItem(PHOTO); return true; } catch { return false; } };
@@ -30,7 +46,7 @@
   const err = h('p', { class: 'error', role: 'alert' });
   const counter = h('p', { class: 'hint', style: 'text-align:right;margin:2px 0 0' });
   const updCount = () => { counter.textContent = `${f.body.length} / ${C.LIMITS.body}`; };
-  const bind = (el, key) => { el.value = f[key]; el.addEventListener('input', () => { f[key] = el.value; persist(); renderPreview(); updCount(); err.textContent = ''; }); return el; };
+  const bind = (el, key) => { el.value = f[key]; el.addEventListener('input', () => { f[key] = el.value; persist(); renderSoon(); updCount(); err.textContent = ''; }); return el; };
   const toIn = bind(h('input', { id: 'to', type: 'email', inputmode: 'email', autocomplete: 'email', placeholder: 'safiye@ornek.com' }), 'to');
   const fromIn = bind(h('input', { id: 'from', type: 'text', maxlength: '60', placeholder: 'Ömer' }), 'from');
   const labelIn = bind(h('input', { id: 'label', type: 'text', maxlength: '28', placeholder: 'Örn. Safiye\'ye' }), 'label');
@@ -40,9 +56,12 @@
 
   function insertText(t) {
     const s = bodyIn.selectionStart ?? bodyIn.value.length, e = bodyIn.selectionEnd ?? s;
+    const room = C.LIMITS.body - (bodyIn.value.length - (e - s));
+    if (room <= 0) { toast('Mektup en fazla ' + C.LIMITS.body + ' karakter olabilir.'); return; }
+    if (t.length > room) { t = t.slice(0, room); toast('Mektup sınırına ulaştın.'); }
     bodyIn.value = bodyIn.value.slice(0, s) + t + bodyIn.value.slice(e);
     bodyIn.selectionStart = bodyIn.selectionEnd = s + t.length;
-    f.body = bodyIn.value; persist(); renderPreview(); updCount(); err.textContent = ''; bodyIn.focus();
+    f.body = bodyIn.value; persist(); renderSoon(); updCount(); err.textContent = ''; bodyIn.focus();
   }
   function ask(message, okLabel) {
     return new Promise((res) => {
@@ -58,7 +77,7 @@
   async function pickTemplate() {
     const close = openModal('Hazır mektup şablonları', h('div', { class: 'tmpl' }, ...X.TEMPLATES.map((t) => h('button', { type: 'button', onclick: async () => {
       if (f.body.trim() && !(await ask('Yazdığın mektubun yerine bu şablon gelecek. Devam edelim mi?', 'Şablonu kullan'))) return;
-      f.title = t.title; f.body = t.body; titleIn.value = f.title; bodyIn.value = f.body; persist(); renderPreview(); updCount(); close(); toast('Şablon eklendi. Kendi sözlerinle değiştir.');
+      f.title = t.title.slice(0, C.LIMITS.title); f.body = t.body.slice(0, C.LIMITS.body); titleIn.value = f.title; bodyIn.value = f.body; persist(); renderPreview(); updCount(); close(); toast('Şablon eklendi. Kendi sözlerinle değiştir.');
     } }, h('b', null, t.name), h('small', null, t.body.replace(/\n+/g, ' '))))));
   }
   async function newLetter() {
@@ -77,7 +96,7 @@
   async function loadBitmap(file) {
     try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); }
     catch {
-      return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Resim açılamadı')); i.src = URL.createObjectURL(file); });
+      return new Promise((res, rej) => { const u = URL.createObjectURL(file), i = new Image(); i.onload = () => { res(i); URL.revokeObjectURL(u); }; i.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Resim açılamadı. JPEG ya da PNG dene.')); }; i.src = u; });
     }
   }
   async function addPhoto(file) {
@@ -125,27 +144,39 @@
 
   /* ---- Mektuplarım: birden çok mektubu bu telefonda sakla (ör. her ay için bir mektup) */
   const LIST = 'gonder-liste', photoKey = (id) => 'gonder-foto-' + id;
-  const getList = () => { const l = LS.get(LIST, []); return Array.isArray(l) ? l : []; };
+  const getList = () => asArray(LS.get(LIST, [])).filter((x) => x && typeof x === 'object' && x.data && typeof x.data === 'object' && typeof x.name === 'string');
   const rawStore = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); return true; } catch { return false; } };
   function syncInputs() {
     toIn.value = f.to; fromIn.value = f.from; labelIn.value = f.label; titleIn.value = f.title; dateIn.value = f.date; bodyIn.value = f.body; dateToggle.checked = f.showDate !== false;
     drawPickers(); drawPhotoRow(); renderPreview(); updCount();
   }
+  const MAXL = 40;
   function saveLetter(name, asNew) {
-    const list = getList(), data = { ...f, photo: '' };
+    const list = getList(), data = { ...f, photo: '', listId: 0 };
     let item = !asNew && f.listId ? list.find((x) => x.id === f.listId) : null;
+    if (!item && list.length >= MAXL) { toast(`En fazla ${MAXL} mektup saklanır. Önce eskilerinden birini sil.`, 'err'); return null; }
     if (item) { item.data = data; item.updated = Date.now(); if (name) item.name = name; }
     else { item = { id: Date.now(), name: name || cleanTitle(f.title) || 'Adsız mektup', updated: Date.now(), data }; list.unshift(item); }
     f.listId = item.id; persist();
     const okPhoto = rawStore(photoKey(item.id), f.photo);
-    const okList = (() => { try { localStorage.setItem(LIST, JSON.stringify(list.slice(0, 40))); return true; } catch { return false; } })();
+    const okList = (() => { try { localStorage.setItem(LIST, JSON.stringify(list)); return true; } catch { return false; } })();
     if (!okList) toast('Bu telefonda yer kalmadı, mektup kaydedilemedi. Eski mektupları sil.', 'err');
     else if (!okPhoto) toast('Mektup kaydedildi ama fotoğraf sığmadı.');
     return item;
   }
+  /* açık taslakta kaydedilmemiş değişiklik var mı? (yoksa açarken sormaya gerek yok) */
+  const FIELDS = ['to', 'from', 'label', 'title', 'body', 'date', 'envelope', 'paper', 'font', 'seal', 'effect', 'showDate'];
+  function isDirty() {
+    if (!f.body.trim()) return false;
+    const cur = getList().find((x) => x.id === f.listId);
+    if (!cur) return true;
+    const d = Object.assign({ showDate: true }, cur.data);
+    return FIELDS.some((k) => (f[k] === undefined ? '' : f[k]) !== (d[k] === undefined ? '' : d[k]));
+  }
   function openLetter(item) {
     const photo = (() => { try { return localStorage.getItem(photoKey(item.id)) || ''; } catch { return ''; } })();
     Object.assign(f, { to: '', from: '', label: '', title: '', body: '', date: '', showDate: true }, item.data, { photo, listId: item.id });
+    sanitize(f);
     persist(); persistPhoto(); syncInputs();
   }
   function exportLetters() {
@@ -167,8 +198,10 @@
       added++;
     }
     list.sort((a, b) => b.updated - a.updated);
-    try { localStorage.setItem(LIST, JSON.stringify(list.slice(0, 40))); } catch { throw new Error('Bu telefonda yer kalmadı.'); }
-    return added;
+    const kept = list.slice(0, MAXL), dropped = list.length - kept.length;
+    for (const x of list.slice(MAXL)) rawStore(photoKey(x.id), '');      // sığmayanların fotoğrafı da gitsin
+    try { localStorage.setItem(LIST, JSON.stringify(kept)); } catch { throw new Error('Bu telefonda yer kalmadı.'); }
+    return { added: Math.max(0, added - dropped), dropped };
   }
   function openLetters() {
     const box = h('div', null), nameIn = h('input', { type: 'text', maxlength: '60', placeholder: 'Örn. Ocak mektubu', 'aria-label': 'Mektubun adı' });
@@ -176,7 +209,7 @@
     const searchIn = h('input', { type: 'search', placeholder: '🔍 Mektuplarda ara', 'aria-label': 'Mektuplarda ara', oninput: () => { q = searchIn.value.trim().toLocaleLowerCase('tr'); draw(); } });
     const fileIn = h('input', { type: 'file', accept: 'application/json,.json', style: 'display:none', onchange: async () => {
       const file = fileIn.files[0]; fileIn.value = ''; if (!file) return;
-      try { const n = await importLetters(file); toast(n ? n + ' mektup yüklendi.' : 'Yeni mektup bulunamadı (hepsi zaten var).'); draw(); } catch (e) { toast(e.message || String(e), 'err'); }
+      try { const r = await importLetters(file); toast((r.added ? r.added + ' mektup yüklendi.' : 'Yeni mektup bulunamadı (hepsi zaten var).') + (r.dropped ? ` En fazla ${MAXL} mektup saklandığı için ${r.dropped} eski mektup eklenmedi.` : '')); draw(); } catch (e) { toast(e.message || String(e), 'err'); }
     } });
     const draw = () => {
       const all = getList(), list = q ? all.filter((x) => (x.name + ' ' + (x.data.body || '') + ' ' + (x.data.to || '')).toLocaleLowerCase('tr').includes(q)) : all, cur = all.find((x) => x.id === f.listId), hadFocus = document.activeElement === searchIn;
@@ -185,13 +218,15 @@
         h('p', { class: 'muted' }, 'Mektupların yalnızca bu telefonda saklanır. Aç dersen şu anki taslağın yerine gelir; kaydetmediysen önce kaydet.'),
         field(cur ? 'Bu mektubun adı' : 'Yeni kayıt adı', nameIn),
         h('div', { class: 'btn-row' },
-          h('button', { class: 'btn', type: 'button', onclick: () => { if (!f.body.trim()) { toast('Önce mektubu yaz.'); return; } saveLetter(nameIn.value.trim(), false); toast('Kaydedildi.'); nameIn.value = ''; draw(); } }, cur ? '💾 Güncelle' : '💾 Kaydet'),
-          cur ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { saveLetter(nameIn.value.trim() || cur.name + ' (kopya)', true); toast('Yeni mektup olarak kaydedildi.'); nameIn.value = ''; draw(); } }, 'Yeni olarak kaydet') : null),
+          h('button', { class: 'btn', type: 'button', onclick: () => { if (!f.body.trim()) { toast('Önce mektubu yaz.'); return; } if (saveLetter(nameIn.value.trim(), false)) { toast('Kaydedildi.'); nameIn.value = ''; } draw(); } }, cur ? '💾 Güncelle' : '💾 Kaydet'),
+          cur ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { if (saveLetter(nameIn.value.trim() || cur.name + ' (kopya)', true)) { toast('Yeni mektup olarak kaydedildi.'); nameIn.value = ''; } draw(); } }, 'Yeni olarak kaydet') : null),
         all.length > 4 ? searchIn : null,
         list.length ? h('div', { class: 'tmpl', style: 'margin-top:12px' }, ...list.map((it) => h('div', { style: 'border:1.5px solid ' + (it.id === f.listId ? 'var(--rose)' : 'var(--line)') + ';border-radius:14px;padding:10px 14px' },
           h('b', null, it.name), h('small', { style: 'display:block;color:var(--muted)' }, new Date(it.updated).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' }) + ' · ' + (it.data.body || '').replace(/\s+/g, ' ').slice(0, 60)),
           h('div', { class: 'btn-row', style: 'margin-top:8px' },
-            h('button', { class: 'chip', type: 'button', onclick: () => { openLetter(it); close(); toast('Mektup açıldı.'); } }, 'Aç'),
+            h('button', { class: 'chip', type: 'button', onclick: async () => {
+              if (it.id !== f.listId && isDirty() && !(await ask('Şu anki mektubunu kaydetmedin; açarsan yazdıkların gider. Yine de açılsın mı?', 'Aç'))) return;
+              openLetter(it); close(); toast('Mektup açıldı.'); } }, 'Aç'),
             h('button', { class: 'chip', type: 'button', onclick: async () => { if (await ask(`"${it.name}" silinsin mi?`, 'Sil')) { const l = getList().filter((x) => x.id !== it.id); try { localStorage.setItem(LIST, JSON.stringify(l)); } catch { /* yoksay */ } rawStore(photoKey(it.id), ''); if (f.listId === it.id) { f.listId = 0; persist(); } nameIn.value = ''; draw(); } } }, 'Sil'))))) : h('p', { class: 'dl-note' }, (all.length ? 'Aramaya uyan mektup yok.' : 'Henüz kayıtlı mektup yok.')),
         h('div', { class: 'btn-row', style: 'margin-top:12px' },
           all.length ? h('button', { class: 'chip', type: 'button', onclick: exportLetters }, '⬇️ Yedek indir') : null,
@@ -207,8 +242,9 @@
   const tabsBox = h('div', { class: 'tabs', role: 'tablist' });
   const tray = h('div', { class: 'tray', id: 'emoji-panel', role: 'tabpanel', 'aria-label': 'Emojiler' });
   function drawTray() {
-    const all = [{ id: 'benim', name: '⭐ Benimkiler' }, ...X.EMOJI_CATS];
-    tabsBox.replaceChildren(...all.map((c) => h('button', { type: 'button', class: 'chip', role: 'tab', 'aria-selected': String(tab === c.id), 'aria-controls': 'emoji-panel', 'aria-pressed': String(tab === c.id), onclick: () => { tab = c.id; drawTray(); } }, c.name)));
+    const all = [{ id: 'benim', name: '⭐ Benimkiler' }, ...X.EMOJI_CATS], hadFocus = tabsBox.contains(document.activeElement), x0 = tabsBox.scrollLeft;
+    tabsBox.replaceChildren(...all.map((c) => h('button', { type: 'button', class: 'chip', role: 'tab', 'aria-selected': String(tab === c.id), 'aria-controls': 'emoji-panel', onclick: () => { tab = c.id; drawTray(); } }, c.name)));
+    tabsBox.scrollLeft = x0; if (hadFocus) tabsBox.querySelector('[aria-selected="true"]')?.focus({ preventScroll: true });
     const cat = X.EMOJI_CATS.find((c) => c.id === tab);
     tray.classList.toggle('wide', !!(cat && cat.wide));
     if (tab === 'benim') {
@@ -233,9 +269,20 @@
   const fontPicker = h('div', { class: 'picker fonts', role: 'group', 'aria-label': 'Yazı tipi' });
   const sealPicker = h('div', { class: 'picker seals', role: 'group', 'aria-label': 'Mühür' });
   const fxPicker = h('div', { class: 'picker effects', role: 'group', 'aria-label': 'Açılış efekti' });
+  const keepScroll = (box, fn) => { const x = box.scrollLeft; fn(); box.scrollLeft = x; };
+  function setPressed(box, idx) { [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === idx))); }
+  function syncPressed() {
+    setPressed(envPicker, C.ENVELOPES.findIndex((e) => e.id === f.envelope)); setPressed(paperPicker, X.PAPERS.findIndex((p) => p.id === f.paper));
+    setPressed(fontPicker, X.FONTS.findIndex((x) => x.id === f.font)); setPressed(sealPicker, C.SEALS.indexOf(f.seal)); setPressed(fxPicker, X.EFFECTS.findIndex((x) => x.id === f.effect));
+  }
   function drawPickers() {
-    const pick = (key, val) => () => { f[key] = val; persist(); drawPickers(); renderPreview(key === 'envelope' || key === 'seal'); };
-    envPicker.replaceChildren(...C.ENVELOPES.map((e) => h('button', { type: 'button', 'aria-pressed': String(f.envelope === e.id), 'aria-label': e.name, onclick: pick('envelope', e.id) }, envelopeEl(e.id, f.seal, { w: 78 }), e.name)));
+    const pick = (key, val) => () => {
+      f[key] = val; persist();
+      if (key === 'seal') keepScroll(envPicker, drawEnvPicker);   // zarf küçük resimlerinde mühür görünür
+      syncPressed(); renderPreview(key === 'envelope' || key === 'seal');
+    };
+    const drawEnvPicker = () => envPicker.replaceChildren(...C.ENVELOPES.map((e) => h('button', { type: 'button', 'aria-pressed': String(f.envelope === e.id), 'aria-label': e.name, onclick: pick('envelope', e.id) }, envelopeEl(e.id, f.seal, { w: 78 }), e.name)));
+    drawEnvPicker();
     paperPicker.replaceChildren(...X.PAPERS.map((p) => {
       const sw = h('span', { class: 'swatch', style: `background-color:${p.bg};color:${p.fg};${p.img ? `background-image:${p.img};` : ''}${p.size ? `background-size:${p.size};` : ''}` }, 'Aa');
       return h('button', { type: 'button', 'aria-pressed': String(f.paper === p.id), onclick: pick('paper', p.id) }, sw, p.name);
@@ -250,7 +297,13 @@
 
   /* ---- önizleme */
   const previewBox = h('div', { class: 'stage', style: 'gap:14px' });
-  function renderPreview(pop) {
+  /* Yazarken her tuşta değil, bir sonraki karede bir kez çiz (fotoğraf her tuşta yeniden çözülüyordu).
+     Seçim, fotoğraf, şablon gibi tek seferlik değişiklikler hemen çizer. */
+  let rafId = 0;
+  function renderSoon() { if (!rafId) rafId = requestAnimationFrame(() => { rafId = 0; paintPreview(false); }); }
+  function renderPreview(pop) { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } paintPreview(pop); }
+  const flushPreview = () => { if (rafId) renderPreview(false); };
+  function paintPreview(pop) {
     const env = envelopeEl(f.envelope, f.seal, { w: 230 });
     if (pop) { env.classList.add('pop'); }
     if (f.label.trim()) env.append(h('div', { class: 'env-label', style: `color:var(--e-accent);font:700 calc(var(--w)*${0.078 * fontDef().fs}) ${fontDef().css}` }, f.label.trim()));
@@ -310,7 +363,7 @@
   let mode = LS.get('gonder-mode', 'share');
   const modeBox = h('div', { class: 'toolrow', role: 'group', 'aria-label': 'Gönderim yolu' });
   const modeNote = h('p', { class: 'dl-note' });
-  let extras = LS.get('gonder-ekler', []);
+  let extras = asArray(LS.get('gonder-ekler', [])).filter((x) => typeof x === 'string');
   const extraBox = h('div', { class: 'toolrow', role: 'group', 'aria-label': 'Taslağa eklenecek ek dosyalar' });
   function drawExtras() {
     extraBox.style.display = mode === 'gmail' ? '' : 'none';
@@ -410,18 +463,18 @@
   async function run(fm) {
     err.textContent = '';
     if (!f.body.trim()) { err.textContent = 'Önce mektubunu yaz.'; bodyIn.focus(); return; }
+    let token = null;
+    if (mode === 'gmail') {          // önce giriş: tarayıcı pencereyi yalnızca dokunuştan hemen sonra açar (ölçüm/soru bundan sonra)
+      const cid = G.getClientId();
+      if (!cid) { openSettings(); return; }
+      try { token = await G.ensureToken(cid); }
+      catch (e) { err.textContent = e.retry ? e.message : G.explain(e); return; }
+    }
     if (fm.id === 'gif') {
       try {
         const hh = await EX.measure(f, emojis);
         if (hh > EX.GIF_MAX_H && !(await ask('Mektubun uzun: GIF\'te yalnızca ilk bölümü görünür. Tamamının görünmesi için HTML ya da PDF daha iyi. GIF yine de hazırlansın mı?', 'GIF yap'))) return;
       } catch { /* ölçülemedi, devam */ }
-    }
-    let token = null;
-    if (mode === 'gmail') {
-      const cid = G.getClientId();
-      if (!cid) { openSettings(); return; }
-      try { token = await G.ensureToken(cid); }       // dokunuşun içinde: Google giriş penceresi
-      catch (e) { err.textContent = e.retry ? e.message : G.explain(e); return; }
     }
     const btn = fmtBtns.get(fm.id), small = btn.querySelector('small'), bar = btn.querySelector('.bar > i'), old = small.textContent;
     fmtBtns.forEach((b) => { b.disabled = true; });
@@ -476,7 +529,7 @@
         h('div', { class: 'preview' }, h('div', { class: 'label', style: 'margin-bottom:8px;text-align:center' }, 'Önizleme'), previewBox, h('div', { style: 'margin-top:14px' }, playBtn)))));
   drawTray(); drawPickers(); drawMode(); drawPhotoRow(); renderPreview(); updCount();
   if (mode === 'gmail' && G.getClientId()) G.preload().catch(() => {}); else if (mode === 'gmail') { mode = 'share'; drawMode(); }
-  window.GONDER = { f, getList, readyPanel, buildIcs, addPhoto, getEmojis: () => emojis, subject, plainEmail, mailtoUrl: () => mailtoUrl(plainEmail()) };
+  window.GONDER = { f, getList, flush: flushPreview, readyPanel, buildIcs, addPhoto, getEmojis: () => emojis, subject, plainEmail, mailtoUrl: () => mailtoUrl(plainEmail()) };
   const last = LS.get('gonder-son', null);
   if (last && !f.to) { f.to = last.to || ''; f.from = f.from || last.from || ''; toIn.value = f.to; fromIn.value = f.from; renderPreview(); }
 })();

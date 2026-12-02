@@ -3,7 +3,7 @@
 (function () {
   'use strict';
   const C = window.CONFIG;
-  const VERSION = '202611291130';
+  const VERSION = '202612021117';
 
   /* ---- zarflar: mevcut 9 + yenileri */
   C.ENVELOPES.push(

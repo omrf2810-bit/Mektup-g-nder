@@ -59,3 +59,11 @@ Uygulama zamanlama yapmaz. Gmail'de gönder düğmesinin yanındaki ⋮ → **G�
 - **Efektler:** 7 → 17 (Balonlar, Sonbahar, Yağmur, Gece, Havai fişek, Gül yaprağı, Tatlılar, Deniz, Sihir, Güvercin).
 - **Şablonlar:** 10 → 24 (Evlilik teklifi, Ramazan/Kurban Bayramı, Mübarek geceler, Anneler/Babalar Günü, Mezuniyet, Başarılar, Nöbetin kolay geçsin, Geçmiş olsun, İlk buluşmamız, Sürpriz, Barışalım, Yeni evimiz).
 - **Emoji:** 6 yeni sekme (Seyahat, Hobi, Eller, Sağlık, Bayram, Simge) ve daha çok ayraç; mühürler 24 → 42.
+
+## Bu sürümde düzeltilenler
+- Zarf/kâğıt/yazı tipi listelerinde seçim yapınca liste artık başa kaymıyor (40 zarfla bu çok can sıkıcıydı). Emoji sekmeleri de aynı şekilde.
+- Gmail taslağında Google girişi, uzun mektup uyarısından önce açılıyor; yavaş telefonda "pencere açılamadı" olmaz.
+- Mektuplarım'da kaydetmediğin yazı varken başka mektup açarsan önce soruyor; 40 mektup dolunca uyarıyor.
+- Bozuk ya da eski sürümden kalan kayıtlar uygulamayı açılmaz hâle getirmiyor.
+- Çevrimdışı mod, GitHub'a bir dosya eksik yüklense bile kalan dosyalarla çalışıyor.
+- Mektup sınırı (8000 karakter) emoji eklerken de aşılmıyor.
